@@ -217,6 +217,17 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
         const outputFile = resolve(LOG_DIR, `${agentName.toLowerCase()}-output.txt`);
         let finalResult = '';
         let lineBuffer = '';
+        let lastEventTime = Date.now();
+
+        // Heartbeat - shows the agent is still alive during long generation gaps
+        const heartbeat = setInterval(() => {
+            const elapsed = Math.round((Date.now() - lastEventTime) / 1000);
+            if (elapsed >= 15) {
+                const totalElapsed = Math.round((Date.now() - startTime) / 1000);
+                process.stdout.write(`${C.dim}[${agentName}] ⏳ Generating... (${totalElapsed}s elapsed, ${elapsed}s since last event)${C.reset}\n`);
+            }
+        }, 15000);
+        const startTime = Date.now();
 
         // Use stream-json to get real-time events (thinking, tool calls, results)
         const psCmd = `$p = Get-Content '${promptFile.replace(/'/g, "''")}' -Raw; claude -p $p --output-format stream-json --verbose --dangerously-skip-permissions`;
@@ -230,6 +241,7 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
         // Parse stream-json lines and display nicely
         child.stdout.on('data', (data) => {
             lineBuffer += data.toString();
+            lastEventTime = Date.now();
             const lines = lineBuffer.split('\n');
             lineBuffer = lines.pop(); // keep incomplete line in buffer
             
@@ -264,6 +276,7 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
 
         child.on('close', (code) => {
             clearTimeout(timer);
+            clearInterval(heartbeat);
             // Process any remaining buffer
             if (lineBuffer.trim()) {
                 try {
@@ -291,39 +304,25 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
 
         child.on('error', (err) => {
             clearTimeout(timer);
+            clearInterval(heartbeat);
             logDivider();
             log(C.red, agentName, `Spawn error: ${err.message}`);
-            resolvePromise({ success: false, output, error: err.message });
+            resolvePromise({ success: false, output: finalResult, error: err.message });
         });
     });
 }
 
 // ============================================================
-// Agent prompts
+// Agent prompts (2-agent pipeline: Guard+Plan → Build)
 // ============================================================
-function getSecurityPrompt(specContent) {
-    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'security.md'), 'utf-8');
-    return `${agentInstructions}\n\n---\n\nSPEC TO ANALYZE:\n\n${specContent}`;
-}
-
-function getPlannerPrompt(specContent, securityReport) {
-    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'planner.md'), 'utf-8');
-    return `${agentInstructions}\n\n---\n\nSECURITY REPORT:\n${securityReport}\n\n---\n\nSPEC:\n\n${specContent}`;
+function getGuardPrompt(specContent) {
+    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'guard.md'), 'utf-8');
+    return `${agentInstructions}\n\n---\n\nSPEC:\n\n${specContent}`;
 }
 
 function getBuilderPrompt(specContent, plan) {
     const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'builder.md'), 'utf-8');
     return `${agentInstructions}\n\n---\n\nBUILD PLAN:\n${plan}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
-}
-
-function getValidatorPrompt() {
-    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'validator.md'), 'utf-8');
-    return agentInstructions;
-}
-
-function getPolishPrompt(specContent) {
-    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'polish.md'), 'utf-8');
-    return `${agentInstructions}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
 }
 
 // ============================================================
@@ -381,8 +380,8 @@ function setup() {
             log(C.green, 'SETUP', 'Dependencies installed');
             
             // Initialize logs
-            writeFileSync(EXPLAINER_LOG, `=== CLAUDKIE Multi-Agent Orchestrator ===\nStarted: ${new Date().toISOString()}\nSpec: ${SPEC_FILE}\nBuild: ${GAME_DIR}\n\n`);
-            updateStatus('initializing', 0, 5, 'Setting up');
+            writeFileSync(EXPLAINER_LOG, `=== CLAUDKIE Game Builder ===\nStarted: ${new Date().toISOString()}\nSpec: ${SPEC_FILE}\nBuild: ${GAME_DIR}\n\n`);
+            updateStatus('initializing', 0, 2, 'Setting up');
             
             log(C.green, 'SETUP', `Spec: ${SPEC_FILE}`);
             log(C.green, 'SETUP', `Build dir: builds/${BUILD_NAME}/`);
@@ -392,83 +391,42 @@ function setup() {
 }
 
 // ============================================================
-// Main orchestration pipeline
+// Main orchestration pipeline (2 agents: Guard+Plan → Build)
 // ============================================================
 async function main() {
     await setup();
 
     const specContent = readFileSync(SPEC_PATH, 'utf-8');
-    let totalErrors = 0;
-    let totalFixes = 0;
 
-    // ── Phase 1: Security Agent ────────────────────────────
-    logHeader('Phase 1/5: SECURITY SCAN');
-    updateStatus('security-scan', 1, 5, 'Scanning spec for adversarial content');
+    // ── Phase 1: Guard + Plan Agent ────────────────────────
+    logHeader('Phase 1/2: GUARD + PLAN');
+    updateStatus('guard-plan', 1, 2, 'Security scan + build planning');
     
-    const securityResult = await runAgent('SECURITY', getSecurityPrompt(specContent), PROJECT_DIR, 3 * 60 * 1000);
-    let securityReport = securityResult.output || 'No issues found';
+    const guardResult = await runAgent('GUARD', getGuardPrompt(specContent), PROJECT_DIR, 3 * 60 * 1000);
+    const plan = guardResult.output || 'Build the game as specified with Three.js.';
     
-    // Check if security agent found critical issues
-    if (securityReport.toLowerCase().includes('critical') && securityReport.toLowerCase().includes('reject')) {
-        log(C.red, 'SECURITY', 'CRITICAL: Spec contains adversarial content!');
-        log(C.yellow, 'SECURITY', 'Continuing with sanitized approach...');
+    // Check for critical security issues
+    if (plan.toLowerCase().includes('critical') && plan.toLowerCase().includes('reject')) {
+        log(C.red, 'GUARD', 'CRITICAL: Spec may contain adversarial content!');
+        log(C.yellow, 'GUARD', 'Proceeding with caution...');
     } else {
-        log(C.green, 'SECURITY', 'Spec passed security scan');
+        log(C.green, 'GUARD', 'Spec OK — plan ready');
     }
 
-    // ── Phase 2: Planner Agent ─────────────────────────────
-    logHeader('Phase 2/5: PLANNING');
-    updateStatus('planning', 2, 5, 'Creating build plan');
-
-    const plannerResult = await runAgent('PLANNER', getPlannerPrompt(specContent, securityReport), PROJECT_DIR, 5 * 60 * 1000);
-    const plan = plannerResult.output || 'Build the game as specified with Three.js.';
-    
-    log(C.blue, 'PLANNER', `Plan created (${plan.length} chars)`);
-
-    // ── Phase 3: Builder Agent ─────────────────────────────
-    logHeader('Phase 3/5: BUILDING');
-    updateStatus('building', 3, 5, 'Building game from plan');
+    // ── Phase 2: Builder Agent ─────────────────────────────
+    logHeader('Phase 2/2: BUILD + TEST + POLISH');
+    updateStatus('building', 2, 2, 'Building, testing, and polishing game');
 
     const builderResult = await runAgent('BUILDER', getBuilderPrompt(specContent, plan), GAME_DIR, 15 * 60 * 1000);
     
     if (!builderResult.success) {
-        log(C.red, 'BUILDER', 'Build had issues, validator will attempt fixes...');
-        totalErrors++;
+        log(C.yellow, 'BUILDER', 'Builder exited with issues — game may still work');
     }
-
-    // ── Phase 4: Validator Agent ───────────────────────────
-    logHeader('Phase 4/5: VALIDATING');
-    updateStatus('validating', 4, 5, 'Testing build and fixing errors');
-
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        log(C.blue, 'VALIDATOR', `Validation attempt ${attempt}/3`);
-        const validatorResult = await runAgent('VALIDATOR', getValidatorPrompt(), GAME_DIR, 10 * 60 * 1000);
-        
-        if (validatorResult.output.toLowerCase().includes('all tests passed') || 
-            validatorResult.output.toLowerCase().includes('no errors') ||
-            validatorResult.output.toLowerCase().includes('build successful')) {
-            log(C.green, 'VALIDATOR', 'Validation passed!');
-            totalFixes += attempt - 1;
-            break;
-        }
-        
-        totalErrors++;
-        if (attempt < 3) {
-            log(C.yellow, 'VALIDATOR', 'Issues found, running fix cycle...');
-        }
-    }
-
-    // ── Phase 5: Polish Agent ──────────────────────────────
-    logHeader('Phase 5/5: POLISHING');
-    updateStatus('polishing', 5, 5, 'Adding visual effects and final touches');
-
-    await runAgent('POLISH', getPolishPrompt(specContent), GAME_DIR, 10 * 60 * 1000);
 
     // ── Done ───────────────────────────────────────────────
     logHeader('BUILD COMPLETE');
-    updateStatus('complete', 5, 5, 'Game built successfully', totalErrors, totalFixes);
+    updateStatus('complete', 2, 2, 'Game built');
     
-    log(C.green, 'ORCHESTRATOR', `Game built! Errors: ${totalErrors}, Fixes: ${totalFixes}`);
     log(C.green, 'ORCHESTRATOR', `Build: builds/${BUILD_NAME}/`);
 
     // List created files
@@ -489,7 +447,6 @@ async function main() {
         log(C.red, 'ORCHESTRATOR', `Failed to start Vite: ${err.message}`);
     });
 
-    // Keep the process alive while vite is running
     vite.on('close', (code) => {
         log(C.yellow, 'ORCHESTRATOR', `Vite exited with code ${code}`);
     });
