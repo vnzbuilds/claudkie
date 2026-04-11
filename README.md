@@ -1,8 +1,8 @@
-# CLAUDKIE - Autonomous Game Builder Agent
+# CLAUDKIE - Autonomous Game Builder
 
-An autonomous agent that takes a game specification (markdown file) and builds a complete, visually stunning browser game using Three.js — with zero human intervention.
+Takes a game spec (markdown file) and builds a complete, playable browser game using Three.js — with zero human intervention.
 
-Built for the Vibe-a-telier hackathon.
+Created by **Vincent Perez** for the Vibe-a-telier hackathon.
 
 ## Quick Start
 
@@ -13,67 +13,70 @@ run.bat sample-spec.md
 
 ### Linux/Mac
 ```bash
-chmod +x run.sh
 ./run.sh sample-spec.md
 ```
+
+Game auto-launches in browser when done. Each build goes to `builds/<spec-name>/`.
 
 ## Prerequisites
 
 - **Node.js** (v18+)
 - **Claude Code CLI** (`npm install -g @anthropic-ai/claude-code`)
-- **Authenticated**: Run `claude /login` before the demo
-- (Optional) **tmux** for split-screen view on Linux/Mac
+- **Authenticated**: Run `claude` once to set up your API key or Bedrock config
 
 ## Architecture
 
 ```
-┌──────────────────────────────────────────┐
-│              run.sh / run.bat            │
-│         (Entry point + setup)            │
-└──────────┬───────────────────────────────┘
-           │
-    ┌──────▼──────┐     ┌─────────────┐
-    │  Claude Code │────▶│  Game Dir   │
-    │  (Headless)  │     │  Three.js   │
-    │  Autonomous  │     │  + Vite     │
-    └──────┬──────┘     └──────┬──────┘
-           │                    │
-    ┌──────▼──────┐     ┌──────▼──────┐
-    │  Explainer  │     │  Dev Server │
-    │  Log/UI     │     │  Port 5173  │
-    └─────────────┘     └─────────────┘
+  .\run.bat spec.md
+       │
+       ▼
+  ┌─────────────────────────────────┐
+  │  Orchestrator (Node.js)         │
+  │                                 │
+  │  1. Guard Agent                 │  ← Security scan + build plan
+  │     └─ claude -p (stream-json)  │
+  │                                 │
+  │  2. Builder Agent               │  ← Write code, test, fix, polish
+  │     └─ claude -p (stream-json)  │
+  │                                 │
+  │  3. Auto-launch Vite + browser  │
+  └─────────────────────────────────┘
+       │
+       ▼
+  builds/<spec-name>/   ← delete to rebuild
 ```
 
-## How It Works
-
-1. **run.sh** reads the markdown spec file
-2. Scaffolds a Three.js + Vite project from the template
-3. Launches Claude Code in headless mode (`--dangerously-skip-permissions`)
-4. Claude autonomously:
-   - Reads and understands the spec
-   - Plans the game architecture  
-   - Builds it phase by phase
-   - Tests for errors and self-corrects
-   - Updates the explainer log
-5. A live dev server shows the game building in real-time
-6. The explainer panel narrates what the agent is doing
+All agent thinking, tool calls, and file writes stream live to the terminal.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `run.sh` / `run.bat` | Entry point |
-| `CLAUDE.md` | System prompt / agent instructions |
+| `run.bat` / `run.sh` | Entry point (Windows / Linux) |
+| `scripts/orchestrator.js` | 2-agent pipeline coordinator |
+| `agents/guard.md` | Security + planning agent prompt |
+| `agents/builder.md` | Builder agent prompt |
 | `template/` | Three.js + Vite game scaffold |
-| `scripts/run-agent.sh` | Agent launcher (tmux pane) |
-| `scripts/run-agent.ps1` | Agent launcher (Windows) |
-| `scripts/run-explainer.sh` | Live explainer display |
-| `scripts/stream-parser.js` | Parses Claude's JSON stream |
-| `sample-spec.md` | Example game spec for testing |
+| `sample-spec.md` | Example game spec |
+| `CLAUDE.md` | Project documentation |
 
-## Judging Criteria Optimization
+## Writing Specs
 
-- **Agent efficiency**: Phased approach with self-testing and error recovery
-- **Explanation quality**: Real-time explainer log with phase/step tracking
-- **Visual quality**: Template includes shadows, post-processing, particles
-- **Game performance**: 60fps target, object pooling, instanced meshes
+Specs can be vague or detailed — the builder fills in blanks creatively:
+
+```markdown
+# My Game
+A 3D platformer where you jump between floating islands.
+Neon colors, synthwave vibes.
+```
+
+The agent will figure out controls, mechanics, scoring, and visuals on its own.
+
+## Changing Models
+
+Edit `~/.claude/settings.json`:
+```json
+"ANTHROPIC_MODEL": "us.anthropic.claude-sonnet-4-6"
+```
+
+Options: `claude-sonnet-4-6` (fast) or `claude-opus-4-20250514-v1:0` (smarter, slower)

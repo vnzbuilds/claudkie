@@ -1,19 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * CLAUDKIE - Multi-Agent Game Builder Orchestrator
+ * CLAUDKIE - Autonomous Game Builder Orchestrator
  * 
- * Launches specialized agents in sequence:
- * 1. Security Agent - Scans spec for prompt injection / adversarial content
- * 2. Planner Agent - Creates detailed build plan from spec
- * 3. Builder Agent - Executes the plan, writes game code
- * 4. Validator Agent - Tests the build, fixes errors
- * 5. Polish Agent - Adds visual effects, final touches
+ * 2-agent pipeline:
+ * 1. Guard Agent - Security scan + build planning in one pass
+ * 2. Builder Agent - Writes code, self-tests, fixes errors, adds polish
  * 
- * All agent output is streamed live to the terminal so you can
- * see exactly what each agent is thinking and doing.
- * 
+ * All agent output streams live to terminal (thinking, tool calls, results).
  * Builds go into builds/<spec-name>/ for easy cleanup.
+ * Created by Vincent Perez
  */
 
 import { spawn } from 'child_process';
