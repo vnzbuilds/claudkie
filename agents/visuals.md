@@ -72,10 +72,24 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 - Screen shake on impacts
 - Pulsing glow on important objects (emissive materials)
 - Color shifts as difficulty increases
-- Background: dark but colorful (e.g. 0x0a0a2e, 0x1a0a2e) — never flat black
-- Procedural color palette: 3-5 bright, saturated, harmonious colors
-- Add ambient light (intensity 0.4+) AND directional lights so nothing is dark
-- Use emissive on materials for glow: `material.emissive.set(0xff0000); material.emissiveIntensity = 0.3;`
+- Add ambient light (intensity 0.4+) AND directional/point lights — nothing should be in shadow
+- Use emissive on materials for subtle glow (not everything needs to glow)
+
+### ART DIRECTION (critical):
+- **Match the spec's mood** — if the spec says nature, use earthy tones. If sci-fi, use techy colors. If cute, use pastels.
+- **Do NOT default to neon** unless the spec specifically asks for it
+- Think about what would make this game feel otherworldly, high-quality, polished — like a AAA indie game
+- Color palettes should feel cohesive and intentional:
+  - Warm: amber, coral, terracotta, cream
+  - Cool: teal, slate, lavender, ice blue
+  - Nature: forest green, moss, golden, earth brown
+  - Cosmic: deep purple, electric blue, silver, stardust gold
+  - Dark/moody: charcoal, blood red, midnight blue, obsidian
+- Background should set atmosphere — gradients, fog, volumetric feel
+- Lighting tells a story: warm for friendly, cool for tension, dramatic for action
+- Materials should have depth: roughness variation, subtle metalness, specular highlights
+- Add atmospheric touches: gentle fog (`scene.fog`), ambient particles, subtle scene rotation
+- UI should be minimal and elegant — not gamery/arcadey unless the spec asks for it
 
 ## RULES:
 - Use Three.js for 3D visual effects
