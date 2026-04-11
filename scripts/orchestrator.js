@@ -132,29 +132,37 @@ function updateStatus(phase, step, totalSteps, task, errors = 0, fixes = 0) {
 }
 
 // ============================================================
-// Display a stream-json event — clean, readable terminal output
-// with borders to differentiate thinking, actions, and results
+// Display a stream-json event — bordered terminal output
+// Each agent gets a colored left border for easy identification
 // ============================================================
 function displayStreamEvent(agentName, event) {
     const w = getWidth();
-    const inner = w - 8; // content width inside borders
     const agentColor = agentColors[agentName] || C.white;
-    const tag = `${agentColor}[${agentName}]${C.reset} `;
+    const tagLen = agentName.length + 3; // "[NAME] "
+    const boxW = w - tagLen - 3; // width available for box content
     
-    // Helper: draw a bordered box with a title and content
+    // Colored agent prefix for every line
+    function prefix() {
+        return `${agentColor}${C.bold} [${agentName}]${C.reset}`;
+    }
+    
+    // Draw a bordered box: ┌─ TITLE ────┐ / │ content │ / └────────────┘
     function box(borderColor, icon, title, content, contentColor = C.reset) {
-        console.log(`  ${tag}${borderColor}┌─ ${icon} ${title} ${'─'.repeat(Math.max(0, inner - title.length - icon.length - agentName.length - 8))}┐${C.reset}`);
+        const titleStr = `${icon} ${title}`;
+        const dashLen = Math.max(0, boxW - titleStr.length - 4);
+        console.log(`${prefix()} ${borderColor}┌─ ${titleStr} ${'─'.repeat(dashLen)}┐${C.reset}`);
         const lines = content.split('\n');
-        for (const line of lines) {
-            const display = line.substring(0, inner - agentName.length - 6);
-            console.log(`  ${tag}${borderColor}│${C.reset} ${contentColor}${display}${C.reset}`);
+        for (const ln of lines) {
+            const display = ln.substring(0, boxW - 3);
+            const pad = Math.max(0, boxW - display.length - 2);
+            console.log(`${prefix()} ${borderColor}│${C.reset} ${contentColor}${display}${C.reset}${' '.repeat(pad)}${borderColor}│${C.reset}`);
         }
-        console.log(`  ${tag}${borderColor}└${'─'.repeat(Math.max(0, inner - agentName.length - 3))}┘${C.reset}`);
+        console.log(`${prefix()} ${borderColor}└${'─'.repeat(boxW)}┘${C.reset}`);
     }
 
-    // Helper: single line with border accent
+    // Single line with accent bar
     function line(borderColor, icon, text) {
-        console.log(`  ${tag}${borderColor}▎${C.reset} ${icon} ${text}`);
+        console.log(`${prefix()} ${borderColor}▎${C.reset} ${icon} ${text}`);
     }
 
     switch (event.type) {
@@ -209,7 +217,7 @@ function displayStreamEvent(agentName, event) {
                             break;
                         case 'Bash': {
                             const cmd = (input.command || '').trim();
-                            box(C.magenta, '▶', 'COMMAND', cmd.substring(0, inner * 3), C.magenta);
+                            box(C.magenta, '▶', 'COMMAND', cmd.substring(0, boxW * 3), C.magenta);
                             break;
                         }
                         case 'Glob':
@@ -240,17 +248,17 @@ function displayStreamEvent(agentName, event) {
                 if (block.type === 'tool_result') {
                     const resultText = typeof block.content === 'string' ? block.content : '';
                     if (block.is_error) {
-                        box(C.red, '✗', 'ERROR', resultText.substring(0, inner * 5), C.red);
+                        box(C.red, '✗', 'ERROR', resultText.substring(0, boxW * 5), C.red);
                     } else if (resultText.length > 0) {
                         const lines = resultText.split('\n');
                         if (lines.length <= 4) {
                             for (const l of lines) {
-                                console.log(`  ${C.dim}  ↳ ${l.substring(0, inner)}${C.reset}`);
+                                console.log(`${prefix()} ${C.dim}  ↳ ${l.substring(0, boxW)}${C.reset}`);
                             }
                         } else {
-                            console.log(`  ${C.dim}  ↳ ${lines[0].substring(0, inner)}${C.reset}`);
-                            console.log(`  ${C.dim}  ↳ ${lines[1].substring(0, inner)}${C.reset}`);
-                            console.log(`  ${C.dim}  ↳ ... (${lines.length} lines)${C.reset}`);
+                            console.log(`${prefix()} ${C.dim}  ↳ ${lines[0].substring(0, boxW)}${C.reset}`);
+                            console.log(`${prefix()} ${C.dim}  ↳ ${lines[1].substring(0, boxW)}${C.reset}`);
+                            console.log(`${prefix()} ${C.dim}  ↳ ... (${lines.length} lines)${C.reset}`);
                         }
                     }
                 }
@@ -272,9 +280,9 @@ function displayStreamEvent(agentName, event) {
                 const duration = event.duration_ms ? `${(event.duration_ms / 1000).toFixed(1)}s` : '';
                 const turns = event.num_turns || 0;
                 const cost = event.total_cost_usd ? `$${event.total_cost_usd.toFixed(4)}` : '';
-                console.log(`  ${C.green}${C.bold}▎ ✓ ${agentName} complete${C.reset} ${C.dim}(${turns} turns, ${duration}, ${cost})${C.reset}`);
+                console.log(`${prefix()} ${C.green}${C.bold}✓ complete${C.reset} ${C.dim}(${turns} turns, ${duration}, ${cost})${C.reset}`);
             } else {
-                console.log(`  ${C.red}${C.bold}▎ ✗ ${agentName} failed${C.reset} ${C.dim}${event.error || ''}${C.reset}`);
+                console.log(`${prefix()} ${C.red}${C.bold}✗ failed${C.reset} ${C.dim}${event.error || ''}${C.reset}`);
             }
             break;
         }

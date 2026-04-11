@@ -31,6 +31,9 @@ export function createGame(scene) {
 ## RULES:
 - Use Three.js for 3D objects (meshes, geometries, materials)
 - Add all game objects to the `scene` parameter
+- **ALL objects MUST be visible**: use MeshStandardMaterial or MeshPhongMaterial with bright, distinct colors (never transparent, never black, never default white)
+- Set material color explicitly: `new THREE.MeshStandardMaterial({ color: 0xff4488, roughness: 0.4, metalness: 0.3 })`
+- Give objects enough size to be clearly visible (minimum 0.5 units for small objects)
 - Implement collision detection, scoring, difficulty progression
 - Game starts in PLAYING state immediately
 - Include game over detection

@@ -67,12 +67,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 - CSS transitions on all UI elements
 
 ### Visual Polish
+- **EVERY object must be clearly visible** — no invisible/transparent/black objects
 - Smooth easing on all effects (lerp)
 - Screen shake on impacts
-- Pulsing glow on important objects
+- Pulsing glow on important objects (emissive materials)
 - Color shifts as difficulty increases
-- Background gradient or animated effect — never flat boring color
-- Procedural color palette (3-5 harmonious colors)
+- Background: dark but colorful (e.g. 0x0a0a2e, 0x1a0a2e) — never flat black
+- Procedural color palette: 3-5 bright, saturated, harmonious colors
+- Add ambient light (intensity 0.4+) AND directional lights so nothing is dark
+- Use emissive on materials for glow: `material.emissive.set(0xff0000); material.emissiveIntensity = 0.3;`
 
 ## RULES:
 - Use Three.js for 3D visual effects
