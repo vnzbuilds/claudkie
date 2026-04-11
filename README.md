@@ -30,17 +30,21 @@ Game auto-launches in browser when done. Each build goes to `builds/<spec-name>/
   .\run.bat spec.md
        │
        ▼
-  ┌─────────────────────────────────┐
-  │  Orchestrator (Node.js)         │
-  │                                 │
-  │  1. Guard Agent                 │  ← Security scan + build plan
-  │     └─ claude -p (stream-json)  │
-  │                                 │
-  │  2. Builder Agent               │  ← Write code, test, fix, polish
-  │     └─ claude -p (stream-json)  │
-  │                                 │
-  │  3. Auto-launch Vite + browser  │
-  └─────────────────────────────────┘
+  ┌──────────────────────────────────────┐
+  │  Orchestrator (Node.js)              │
+  │                                      │
+  │  Phase 1: Guard Agent                │  ← Security scan + build plan
+  │     └─ claude -p (stream-json)       │
+  │                                      │
+  │  Phase 2: PARALLEL BUILD             │
+  │     ├─ Gameplay Agent ──► game.js    │  ← Mechanics, entities, scoring
+  │     └─ Visual Agent ───► visuals.js  │  ← Effects, audio, HUD
+  │                                      │
+  │  Phase 3: Integrator Agent           │  ← Wire main.js, fix, polish
+  │     └─ claude -p (stream-json)       │
+  │                                      │
+  │  Auto-launch Vite + browser          │
+  └──────────────────────────────────────┘
        │
        ▼
   builds/<spec-name>/   ← delete to rebuild
@@ -53,9 +57,11 @@ All agent thinking, tool calls, and file writes stream live to the terminal.
 | File | Purpose |
 |------|---------|
 | `run.bat` / `run.sh` | Entry point (Windows / Linux) |
-| `scripts/orchestrator.js` | 2-agent pipeline coordinator |
+| `scripts/orchestrator.js` | 3-phase parallel pipeline coordinator |
 | `agents/guard.md` | Security + planning agent prompt |
-| `agents/builder.md` | Builder agent prompt |
+| `agents/gameplay.md` | Gameplay builder agent prompt |
+| `agents/visuals.md` | Visual/audio builder agent prompt |
+| `agents/integrator.md` | Integration + fix agent prompt |
 | `template/` | Three.js + Vite game scaffold |
 | `sample-spec.md` | Example game spec |
 | `CLAUDE.md` | Project documentation |

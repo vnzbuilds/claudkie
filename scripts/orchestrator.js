@@ -3,9 +3,10 @@
 /**
  * CLAUDKIE - Autonomous Game Builder Orchestrator
  * 
- * 2-agent pipeline:
- * 1. Guard Agent - Security scan + build planning in one pass
- * 2. Builder Agent - Writes code, self-tests, fixes errors, adds polish
+ * 3-phase parallel pipeline:
+ * 1. Guard Agent - Security scan + build planning (with file assignments)
+ * 2. Parallel Build - Gameplay Agent + Visual Agent run simultaneously
+ * 3. Integrator Agent - Wires everything together, fixes errors, polishes
  * 
  * All agent output streams live to terminal (thinking, tool calls, results).
  * Builds go into builds/<spec-name>/ for easy cleanup.
@@ -49,31 +50,60 @@ const C = {
     reset: '\x1b[0m',
     bold: '\x1b[1m',
     dim: '\x1b[2m',
+    italic: '\x1b[3m',
     red: '\x1b[31m',
     green: '\x1b[32m',
     yellow: '\x1b[33m',
     blue: '\x1b[34m',
     magenta: '\x1b[35m',
     cyan: '\x1b[36m',
+    white: '\x1b[37m',
+    bgCyan: '\x1b[46m',
+    bgMagenta: '\x1b[45m',
+};
+
+// Dynamic terminal width
+function getWidth() {
+    return process.stdout.columns || 80;
+}
+
+// Token usage tracking
+const tokenUsage = { input: 0, output: 0, cacheRead: 0, cacheCreate: 0, cost: 0 };
+
+// Agent color map for parallel display
+const agentColors = {
+    GUARD: C.cyan,
+    GAMEPLAY: C.yellow,
+    VISUALS: C.magenta,
+    INTEGRATOR: C.green,
 };
 
 function log(color, prefix, msg) {
     const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
-    const line = `${color}[${ts}] [${prefix}]${C.reset} ${msg}`;
+    const line = `  ${C.dim}${ts}${C.reset} ${color}${C.bold}${prefix}${C.reset} ${msg}`;
     console.log(line);
     appendToExplainer(prefix, msg);
 }
 
 function logHeader(title) {
+    const w = getWidth();
+    const pad = Math.max(0, w - title.length - 6);
     console.log('');
-    console.log(`${C.bold}${C.cyan}${'═'.repeat(60)}${C.reset}`);
-    console.log(`${C.bold}${C.cyan}  ${title}${C.reset}`);
-    console.log(`${C.bold}${C.cyan}${'═'.repeat(60)}${C.reset}`);
+    console.log(`${C.bold}${C.cyan}  ┌${'─'.repeat(w - 4)}┐${C.reset}`);
+    console.log(`${C.bold}${C.cyan}  │  ${title}${' '.repeat(pad)}│${C.reset}`);
+    console.log(`${C.bold}${C.cyan}  └${'─'.repeat(w - 4)}┘${C.reset}`);
     console.log('');
 }
 
 function logDivider() {
-    console.log(`${C.dim}${'─'.repeat(60)}${C.reset}`);
+    const w = getWidth();
+    console.log(`${C.dim}  ${'·'.repeat(w - 4)}${C.reset}`);
+}
+
+function logTokenSummary() {
+    const w = getWidth();
+    console.log(`${C.dim}  ${'─'.repeat(w - 4)}${C.reset}`);
+    console.log(`  ${C.cyan}Tokens${C.reset}  in: ${C.bold}${tokenUsage.input.toLocaleString()}${C.reset}  out: ${C.bold}${tokenUsage.output.toLocaleString()}${C.reset}  cached: ${C.dim}${tokenUsage.cacheRead.toLocaleString()}${C.reset}  cost: ${C.green}$${tokenUsage.cost.toFixed(4)}${C.reset}`);
 }
 
 // ============================================================
@@ -102,55 +132,100 @@ function updateStatus(phase, step, totalSteps, task, errors = 0, fixes = 0) {
 }
 
 // ============================================================
-// Display a stream-json event in a human-readable format
+// Display a stream-json event — clean, readable terminal output
+// with borders to differentiate thinking, actions, and results
 // ============================================================
 function displayStreamEvent(agentName, event) {
-    const prefix = `${C.dim}[${agentName}]${C.reset}`;
+    const w = getWidth();
+    const inner = w - 8; // content width inside borders
+    const agentColor = agentColors[agentName] || C.white;
+    const tag = `${agentColor}[${agentName}]${C.reset} `;
     
+    // Helper: draw a bordered box with a title and content
+    function box(borderColor, icon, title, content, contentColor = C.reset) {
+        console.log(`  ${tag}${borderColor}┌─ ${icon} ${title} ${'─'.repeat(Math.max(0, inner - title.length - icon.length - agentName.length - 8))}┐${C.reset}`);
+        const lines = content.split('\n');
+        for (const line of lines) {
+            const display = line.substring(0, inner - agentName.length - 6);
+            console.log(`  ${tag}${borderColor}│${C.reset} ${contentColor}${display}${C.reset}`);
+        }
+        console.log(`  ${tag}${borderColor}└${'─'.repeat(Math.max(0, inner - agentName.length - 3))}┘${C.reset}`);
+    }
+
+    // Helper: single line with border accent
+    function line(borderColor, icon, text) {
+        console.log(`  ${tag}${borderColor}▎${C.reset} ${icon} ${text}`);
+    }
+
     switch (event.type) {
         case 'system':
-            // Init event - show model info
             if (event.subtype === 'init') {
-                console.log(`${prefix} ${C.cyan}Model: ${event.model} | Tools: ${event.tools?.length || 0}${C.reset}`);
+                line(C.cyan, '●', `${C.cyan}Model: ${C.bold}${event.model}${C.reset}`);
             }
             break;
             
         case 'assistant': {
-            // Model output - thinking text or tool calls
             const content = event.message?.content;
             if (!content) break;
             
+            // Track token usage
+            const usage = event.message?.usage;
+            if (usage) {
+                tokenUsage.input += usage.input_tokens || 0;
+                tokenUsage.output += usage.output_tokens || 0;
+                tokenUsage.cacheRead += usage.cache_read_input_tokens || 0;
+                tokenUsage.cacheCreate += usage.cache_creation_input_tokens || 0;
+            }
+            
             for (const block of content) {
                 if (block.type === 'thinking') {
-                    // Show thinking in dim/italic
-                    const thinking = block.thinking || block.text || '';
-                    if (thinking.trim()) {
-                        console.log(`${prefix} ${C.dim}💭 ${thinking.substring(0, 500)}${thinking.length > 500 ? '...' : ''}${C.reset}`);
+                    const thinking = (block.thinking || block.text || '').trim();
+                    if (thinking) {
+                        const truncated = thinking.length > 400 ? thinking.substring(0, 400) + '...' : thinking;
+                        box(C.dim, '💭', 'THINKING', truncated, C.dim);
                     }
                 } else if (block.type === 'text') {
-                    // Show text output
-                    const text = block.text || '';
-                    if (text.trim()) {
-                        console.log(`${prefix} ${C.green}${text}${C.reset}`);
+                    const text = (block.text || '').trim();
+                    if (text) {
+                        const lines = text.split('\n');
+                        const display = lines.length > 10 
+                            ? lines.slice(0, 10).join('\n') + `\n... (${lines.length} lines total)`
+                            : text;
+                        box(C.green, '💬', 'OUTPUT', display, C.green);
                     }
                 } else if (block.type === 'tool_use') {
-                    // Show tool calls - this is the "action" the agent is taking
                     const toolName = block.name || 'unknown';
                     const input = block.input || {};
                     
-                    if (toolName === 'Write') {
-                        console.log(`${prefix} ${C.yellow}📝 Writing: ${input.file_path || 'file'}${C.reset}`);
-                    } else if (toolName === 'Edit') {
-                        console.log(`${prefix} ${C.yellow}✏️  Editing: ${input.file_path || 'file'}${C.reset}`);
-                    } else if (toolName === 'Read') {
-                        console.log(`${prefix} ${C.blue}📖 Reading: ${input.file_path || 'file'}${C.reset}`);
-                    } else if (toolName === 'Bash') {
-                        const cmd = input.command || '';
-                        console.log(`${prefix} ${C.magenta}$ ${cmd.substring(0, 200)}${cmd.length > 200 ? '...' : ''}${C.reset}`);
-                    } else if (toolName === 'Glob' || toolName === 'Grep') {
-                        console.log(`${prefix} ${C.blue}🔍 ${toolName}: ${input.pattern || input.regex || JSON.stringify(input).substring(0, 100)}${C.reset}`);
-                    } else {
-                        console.log(`${prefix} ${C.yellow}🔧 ${toolName}${C.reset}`);
+                    switch (toolName) {
+                        case 'Write':
+                            line(C.yellow, '📝', `${C.yellow}${C.bold}WRITE${C.reset} ${input.file_path || 'file'}`);
+                            break;
+                        case 'Edit':
+                            line(C.yellow, '✏️ ', `${C.yellow}${C.bold}EDIT${C.reset}  ${input.file_path || 'file'}`);
+                            break;
+                        case 'Read':
+                            line(C.blue, '📖', `${C.dim}read ${input.file_path || 'file'}${C.reset}`);
+                            break;
+                        case 'Bash': {
+                            const cmd = (input.command || '').trim();
+                            box(C.magenta, '▶', 'COMMAND', cmd.substring(0, inner * 3), C.magenta);
+                            break;
+                        }
+                        case 'Glob':
+                            line(C.blue, '🔍', `${C.dim}glob ${input.pattern || ''}${C.reset}`);
+                            break;
+                        case 'Grep':
+                            line(C.blue, '🔍', `${C.dim}grep ${input.regex || input.pattern || ''}${C.reset}`);
+                            break;
+                        case 'WebFetch':
+                            line(C.cyan, '🌐', `${C.cyan}fetch ${input.url || ''}${C.reset}`);
+                            break;
+                        case 'TodoWrite':
+                            line(C.yellow, '📋', `${C.dim}updating task list${C.reset}`);
+                            break;
+                        default:
+                            line(C.yellow, '🔧', `${C.yellow}${toolName}${C.reset}`);
                     }
                 }
             }
@@ -158,7 +233,6 @@ function displayStreamEvent(agentName, event) {
         }
             
         case 'user': {
-            // Tool results - show briefly
             const content = event.message?.content;
             if (!content) break;
             
@@ -166,15 +240,17 @@ function displayStreamEvent(agentName, event) {
                 if (block.type === 'tool_result') {
                     const resultText = typeof block.content === 'string' ? block.content : '';
                     if (block.is_error) {
-                        console.log(`${prefix} ${C.red}❌ Error: ${resultText.substring(0, 300)}${C.reset}`);
+                        box(C.red, '✗', 'ERROR', resultText.substring(0, inner * 5), C.red);
                     } else if (resultText.length > 0) {
-                        // Show truncated tool output
                         const lines = resultText.split('\n');
-                        if (lines.length <= 5) {
-                            console.log(`${prefix} ${C.dim}   → ${resultText}${C.reset}`);
+                        if (lines.length <= 4) {
+                            for (const l of lines) {
+                                console.log(`  ${C.dim}  ↳ ${l.substring(0, inner)}${C.reset}`);
+                            }
                         } else {
-                            console.log(`${prefix} ${C.dim}   → ${lines.slice(0, 3).join('\n     ')}${C.reset}`);
-                            console.log(`${prefix} ${C.dim}   ... (${lines.length} lines)${C.reset}`);
+                            console.log(`  ${C.dim}  ↳ ${lines[0].substring(0, inner)}${C.reset}`);
+                            console.log(`  ${C.dim}  ↳ ${lines[1].substring(0, inner)}${C.reset}`);
+                            console.log(`  ${C.dim}  ↳ ... (${lines.length} lines)${C.reset}`);
                         }
                     }
                 }
@@ -182,17 +258,26 @@ function displayStreamEvent(agentName, event) {
             break;
         }
             
-        case 'result':
-            // Final result
+        case 'result': {
+            const usage = event.usage;
+            if (usage) {
+                tokenUsage.input = usage.input_tokens || 0;
+                tokenUsage.output = usage.output_tokens || 0;
+                tokenUsage.cacheRead = usage.cache_read_input_tokens || 0;
+                tokenUsage.cacheCreate = usage.cache_creation_input_tokens || 0;
+            }
+            tokenUsage.cost += event.total_cost_usd || 0;
+            
             if (event.subtype === 'success') {
-                const cost = event.total_cost_usd ? `$${event.total_cost_usd.toFixed(4)}` : '';
                 const duration = event.duration_ms ? `${(event.duration_ms / 1000).toFixed(1)}s` : '';
                 const turns = event.num_turns || 0;
-                console.log(`${prefix} ${C.green}✅ Done (${turns} turns, ${duration}, ${cost})${C.reset}`);
+                const cost = event.total_cost_usd ? `$${event.total_cost_usd.toFixed(4)}` : '';
+                console.log(`  ${C.green}${C.bold}▎ ✓ ${agentName} complete${C.reset} ${C.dim}(${turns} turns, ${duration}, ${cost})${C.reset}`);
             } else {
-                console.log(`${prefix} ${C.red}❌ Failed: ${event.error || 'unknown error'}${C.reset}`);
+                console.log(`  ${C.red}${C.bold}▎ ✗ ${agentName} failed${C.reset} ${C.dim}${event.error || ''}${C.reset}`);
             }
             break;
+        }
     }
 }
 
@@ -220,7 +305,7 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
             const elapsed = Math.round((Date.now() - lastEventTime) / 1000);
             if (elapsed >= 15) {
                 const totalElapsed = Math.round((Date.now() - startTime) / 1000);
-                process.stdout.write(`${C.dim}[${agentName}] ⏳ Generating... (${totalElapsed}s elapsed, ${elapsed}s since last event)${C.reset}\n`);
+                process.stdout.write(`  ${C.dim}${agentName} ⏳ generating... ${totalElapsed}s elapsed${C.reset}\n`);
             }
         }, 15000);
         const startTime = Date.now();
@@ -309,16 +394,40 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
 }
 
 // ============================================================
-// Agent prompts (2-agent pipeline: Guard+Plan → Build)
+// Run multiple agents in PARALLEL — returns when ALL complete
+// ============================================================
+function runAgentsParallel(agents) {
+    logHeader(`PARALLEL: ${agents.map(a => a.name).join(' + ')}`);
+    log(C.magenta, 'ORCHESTRATOR', `Launching ${agents.length} agents in parallel...`);
+    
+    const promises = agents.map(({ name, prompt, cwd, timeout }) =>
+        runAgent(name, prompt, cwd, timeout)
+    );
+    
+    return Promise.all(promises);
+}
+
+// ============================================================
+// Agent prompts (3-phase pipeline: Guard → Parallel Build → Integrate)
 // ============================================================
 function getGuardPrompt(specContent) {
     const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'guard.md'), 'utf-8');
     return `${agentInstructions}\n\n---\n\nSPEC:\n\n${specContent}`;
 }
 
-function getBuilderPrompt(specContent, plan) {
-    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'builder.md'), 'utf-8');
-    return `${agentInstructions}\n\n---\n\nBUILD PLAN:\n${plan}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
+function getGameplayPrompt(specContent, plan) {
+    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'gameplay.md'), 'utf-8');
+    return `${agentInstructions}\n\n---\n\nBUILD PLAN (focus on the GAMEPLAY section — ignore VISUALS, another agent handles that):\n${plan}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
+}
+
+function getVisualsPrompt(specContent, plan) {
+    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'visuals.md'), 'utf-8');
+    return `${agentInstructions}\n\n---\n\nBUILD PLAN (focus on the VISUALS section — ignore GAMEPLAY, another agent handles that):\n${plan}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
+}
+
+function getIntegratorPrompt(specContent, plan) {
+    const agentInstructions = readFileSync(resolve(AGENTS_DIR, 'integrator.md'), 'utf-8');
+    return `${agentInstructions}\n\n---\n\nBUILD PLAN (two agents built in parallel — read their files to see what they actually created):\n${plan}\n\n---\n\nORIGINAL SPEC:\n\n${specContent}`;
 }
 
 // ============================================================
@@ -372,11 +481,11 @@ function setup() {
     // Create logs dir inside build
     mkdirSync(LOG_DIR, { recursive: true });
 
-    // Install npm deps
+    // Install npm deps (suppress verbose output)
     log(C.blue, 'SETUP', 'Installing npm dependencies...');
-    const npmInstall = spawn('npm', ['install'], {
+    const npmInstall = spawn('npm', ['install', '--silent'], {
         cwd: GAME_DIR,
-        stdio: 'inherit',
+        stdio: ['ignore', 'ignore', 'pipe'],
         shell: true,
     });
 
@@ -396,16 +505,17 @@ function setup() {
 }
 
 // ============================================================
-// Main orchestration pipeline (2 agents: Guard+Plan → Build)
+// Main orchestration pipeline (3 phases: Guard → Parallel Build → Integrate)
 // ============================================================
 async function main() {
+    const buildStartTime = Date.now();
     await setup();
 
     const specContent = readFileSync(SPEC_PATH, 'utf-8');
 
     // ── Phase 1: Guard + Plan Agent ────────────────────────
-    logHeader('Phase 1/2: GUARD + PLAN');
-    updateStatus('guard-plan', 1, 2, 'Security scan + build planning');
+    logHeader('Phase 1/3: GUARD + PLAN');
+    updateStatus('guard-plan', 1, 3, 'Security scan + build planning');
     
     const guardResult = await runAgent('GUARD', getGuardPrompt(specContent), PROJECT_DIR, 3 * 60 * 1000);
     const plan = guardResult.output || 'Build the game as specified with Three.js.';
@@ -417,30 +527,52 @@ async function main() {
     } else {
         log(C.green, 'GUARD', 'Spec OK — plan ready');
     }
+    logTokenSummary();
 
-    // ── Phase 2: Builder Agent ─────────────────────────────
-    logHeader('Phase 2/2: BUILD + TEST + POLISH');
-    updateStatus('building', 2, 2, 'Building, testing, and polishing game');
+    // ── Phase 2: Parallel Build (Gameplay + Visuals) ───────
+    logHeader('Phase 2/3: PARALLEL BUILD');
+    updateStatus('parallel-build', 2, 3, 'Building gameplay + visuals in parallel');
 
-    const builderResult = await runAgent('BUILDER', getBuilderPrompt(specContent, plan), GAME_DIR, 15 * 60 * 1000);
+    const parallelResults = await runAgentsParallel([
+        { name: 'GAMEPLAY', prompt: getGameplayPrompt(specContent, plan), cwd: GAME_DIR, timeout: 10 * 60 * 1000 },
+        { name: 'VISUALS', prompt: getVisualsPrompt(specContent, plan), cwd: GAME_DIR, timeout: 10 * 60 * 1000 },
+    ]);
     
-    if (!builderResult.success) {
-        log(C.yellow, 'BUILDER', 'Builder exited with issues — game may still work');
+    const [gameplayResult, visualsResult] = parallelResults;
+    if (!gameplayResult.success) log(C.yellow, 'GAMEPLAY', 'Gameplay agent had issues — integrator will fix');
+    if (!visualsResult.success) log(C.yellow, 'VISUALS', 'Visuals agent had issues — integrator will fix');
+    logTokenSummary();
+
+    // ── Phase 3: Integration Agent ─────────────────────────
+    logHeader('Phase 3/3: INTEGRATE + FIX + POLISH');
+    updateStatus('integration', 3, 3, 'Wiring, building, fixing, polishing');
+
+    const integratorResult = await runAgent('INTEGRATOR', getIntegratorPrompt(specContent, plan), GAME_DIR, 10 * 60 * 1000);
+    
+    if (!integratorResult.success) {
+        log(C.yellow, 'INTEGRATOR', 'Integrator exited with issues — game may still work');
     }
+    logTokenSummary();
 
     // ── Done ───────────────────────────────────────────────
+    const elapsed = Date.now() - buildStartTime;
+    const mins = Math.floor(elapsed / 60000);
+    const secs = Math.floor((elapsed % 60000) / 1000);
+    const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
     logHeader('BUILD COMPLETE');
-    updateStatus('complete', 2, 2, 'Game built');
+    updateStatus('complete', 3, 3, 'Game built');
     
-    log(C.green, 'ORCHESTRATOR', `Build: builds/${BUILD_NAME}/`);
+    log(C.green, '✓', `Build: builds/${BUILD_NAME}/`);
+    log(C.green, '⏱', `Total build time: ${timeStr}`);
 
     // List created files
     const gameFiles = listGameFiles();
-    log(C.cyan, 'ORCHESTRATOR', `Game files: ${gameFiles.join(', ')}`);
+    log(C.cyan, '📁', `Files: ${gameFiles.join(', ')}`);
 
     // Auto-launch Vite dev server and open browser
     logHeader('LAUNCHING GAME');
-    log(C.green, 'ORCHESTRATOR', 'Starting Vite dev server...');
+    log(C.green, '🎮', 'Starting Vite dev server...');
     
     const vite = spawn('npx', ['vite', '--host', '--open'], {
         cwd: GAME_DIR,
@@ -449,11 +581,11 @@ async function main() {
     });
 
     vite.on('error', (err) => {
-        log(C.red, 'ORCHESTRATOR', `Failed to start Vite: ${err.message}`);
+        log(C.red, '✗', `Vite failed: ${err.message}`);
     });
 
     vite.on('close', (code) => {
-        log(C.yellow, 'ORCHESTRATOR', `Vite exited with code ${code}`);
+        log(C.dim, '●', `Vite exited (${code})`);
     });
 }
 

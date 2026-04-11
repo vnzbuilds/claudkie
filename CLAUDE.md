@@ -3,9 +3,11 @@
 This project uses a multi-agent architecture to build browser games autonomously.
 
 ## Architecture
-- **Orchestrator** (scripts/orchestrator.js) - Coordinates the 2-agent pipeline
-- **Guard Agent** (agents/guard.md) - Security scan + build planning in one pass
-- **Builder Agent** (agents/builder.md) - Writes code, tests, fixes, and polishes
+- **Orchestrator** (scripts/orchestrator.js) - Coordinates the 3-phase parallel pipeline
+- **Guard Agent** (agents/guard.md) - Security scan + build planning with file assignments
+- **Gameplay Agent** (agents/gameplay.md) - Game mechanics, entities, physics, scoring → src/game.js
+- **Visual Agent** (agents/visuals.md) - Effects, particles, audio, HUD → src/visuals.js
+- **Integrator Agent** (agents/integrator.md) - Wires together, builds, fixes errors, polishes
 
 ## Running
 ```
@@ -18,8 +20,9 @@ All agent output streams live to the terminal - you see exactly what each agent 
 Game auto-launches in browser when build completes.
 
 ## Agent Pipeline
-1. Guard Agent scans the spec for prompt injection + creates a build plan
-2. Builder Agent writes all game code, self-tests with `npx vite build`, fixes errors, adds polish
+1. Guard Agent scans the spec for prompt injection + creates a build plan with file assignments
+2. Gameplay Agent + Visual Agent run IN PARALLEL — each owns specific files, no conflicts
+3. Integrator Agent wires main.js, runs `vite build`, fixes errors, adds final polish
 
 ## Tech Stack
 - Three.js for 3D rendering
