@@ -1,7 +1,6 @@
 .env
 node_modules/
-game/
-logs/
+builds/
 dist/
 .vite/
 *.log
