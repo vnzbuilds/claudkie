@@ -62,7 +62,7 @@ All agent thinking, tool calls, and file writes stream live to the terminal.
 | `agents/gameplay.md` | Gameplay builder agent prompt |
 | `agents/visuals.md` | Visual/audio builder agent prompt |
 | `agents/integrator.md` | Integration + fix agent prompt |
-| `template/` | Three.js + Vite game scaffold |
+| `template/` | Default game scaffold (Three.js + Vite) |
 | `sample-spec.md` | Example game spec |
 | `CLAUDE.md` | Project documentation |
 
@@ -73,10 +73,22 @@ Specs can be vague or detailed — the builder fills in blanks creatively:
 ```markdown
 # My Game
 A 3D platformer where you jump between floating islands.
-Neon colors, synthwave vibes.
+Warm sunset colors, ethereal atmosphere.
 ```
 
-The agent will figure out controls, mechanics, scoring, and visuals on its own.
+The agents figure out controls, mechanics, scoring, and visuals on their own.
+
+### Tech Stack
+
+By default, games are built with **Three.js + Vite**. You can request a different framework in your spec:
+
+```markdown
+# My Game
+Tech: Phaser 3
+A 2D side-scrolling platformer with pixel art style.
+```
+
+Supported: Three.js (default), Phaser, p5.js, Canvas2D, or anything npm-installable. If no tech is specified, Three.js is used.
 
 ## Changing Models
 

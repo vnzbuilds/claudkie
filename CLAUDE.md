@@ -25,7 +25,7 @@ Game auto-launches in browser when build completes.
 3. Integrator Agent wires main.js, runs `vite build`, fixes errors, adds final polish
 
 ## Tech Stack
-- Three.js for 3D rendering
+- **Default**: Three.js for 3D rendering (spec can override with Phaser, p5.js, Canvas2D, etc.)
 - Vite for dev server and bundling
 - Vanilla JavaScript (ES modules)
 - Web Audio API for sound
