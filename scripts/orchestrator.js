@@ -138,12 +138,15 @@ function updateStatus(phase, step, totalSteps, task, errors = 0, fixes = 0) {
 function displayStreamEvent(agentName, event) {
     const w = getWidth();
     const agentColor = agentColors[agentName] || C.white;
-    const tagLen = agentName.length + 3; // "[NAME] "
-    const boxW = w - tagLen - 3; // width available for box content
+    // Pad all agent tags to same width for alignment (longest: INTEGRATOR = 12 with brackets)
+    const maxTagLen = 12; // length of "[INTEGRATOR]"
+    const rawTag = `[${agentName}]`;
+    const padded = rawTag + ' '.repeat(Math.max(0, maxTagLen - rawTag.length));
+    const boxW = w - maxTagLen - 3; // width available for box content
     
-    // Colored agent prefix for every line
+    // Colored agent prefix for every line (fixed width)
     function prefix() {
-        return `${agentColor}${C.bold} [${agentName}]${C.reset}`;
+        return `${agentColor}${C.bold}${padded}${C.reset}`;
     }
     
     // Draw a bordered box: ┌─ TITLE ────┐ / │ content │ / └────────────┘
@@ -309,11 +312,14 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
         let lastEventTime = Date.now();
 
         // Heartbeat - shows the agent is still alive during long generation gaps
+        const maxTagLen = 12;
+        const rawTag = `[${agentName}]`;
+        const paddedTag = rawTag + ' '.repeat(Math.max(0, maxTagLen - rawTag.length));
         const heartbeat = setInterval(() => {
             const elapsed = Math.round((Date.now() - lastEventTime) / 1000);
             if (elapsed >= 15) {
                 const totalElapsed = Math.round((Date.now() - startTime) / 1000);
-                process.stdout.write(`  ${C.dim}${agentName} ⏳ generating... ${totalElapsed}s elapsed${C.reset}\n`);
+                process.stdout.write(`${C.dim}${paddedTag} ⏳ generating... ${totalElapsed}s elapsed${C.reset}\n`);
             }
         }, 15000);
         const startTime = Date.now();
