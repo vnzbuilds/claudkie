@@ -346,7 +346,16 @@ function copyTemplate(src, dest) {
 // Setup
 // ============================================================
 function setup() {
-    logHeader('CLAUDKIE - Multi-Agent Game Builder');
+    // Stylish ASCII banner
+    console.log('');
+    console.log(`${C.cyan}${C.bold}   ██████╗██╗      █████╗ ██╗   ██╗██████╗ ██╗  ██╗██╗███████╗${C.reset}`);
+    console.log(`${C.cyan}${C.bold}  ██╔════╝██║     ██╔══██╗██║   ██║██╔══██╗██║ ██╔╝██║██╔════╝${C.reset}`);
+    console.log(`${C.cyan}${C.bold}  ██║     ██║     ███████║██║   ██║██║  ██║█████╔╝ ██║█████╗  ${C.reset}`);
+    console.log(`${C.cyan}${C.bold}  ██║     ██║     ██╔══██║██║   ██║██║  ██║██╔═██╗ ██║██╔══╝  ${C.reset}`);
+    console.log(`${C.cyan}${C.bold}  ╚██████╗███████╗██║  ██║╚██████╔╝██████╔╝██║  ██╗██║███████╗${C.reset}`);
+    console.log(`${C.cyan}${C.bold}   ╚═════╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚═╝  ╚═╝╚═╝╚══════╝${C.reset}`);
+    console.log(`${C.dim}  Autonomous Game Builder  ·  created by Vincent Perez${C.reset}`);
+    console.log('');
 
     // Check spec file
     if (!existsSync(SPEC_PATH)) {

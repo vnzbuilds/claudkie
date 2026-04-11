@@ -1,7 +1,8 @@
 @echo off
 REM ============================================================
-REM CLAUDKIE - Multi-Agent Autonomous Game Builder (Windows)
+REM CLAUDKIE - Autonomous Game Builder (Windows)
 REM Usage: run.bat <spec.md>
+REM Created by Vincent Perez
 REM ============================================================
 
 if "%~1"=="" (
@@ -12,36 +13,23 @@ if "%~1"=="" (
 set SPEC_FILE=%~f1
 set PROJECT_DIR=%~dp0
 
-echo.
-echo ==================================================
-echo   CLAUDKIE - Multi-Agent Autonomous Game Builder
-echo ==================================================
-echo.
-
 REM Check prerequisites
 where claude >nul 2>&1
 if %errorlevel% neq 0 (
     echo ERROR: claude CLI not found. Install: npm install -g @anthropic-ai/claude-code
     exit /b 1
 )
-echo [OK] Claude Code CLI found
 
 where node >nul 2>&1
 if %errorlevel% neq 0 (
     echo ERROR: Node.js not found
     exit /b 1
 )
-echo [OK] Node.js found
 
 if not exist "%SPEC_FILE%" (
     echo ERROR: Spec file '%SPEC_FILE%' not found
     exit /b 1
 )
-echo [OK] Spec file: %SPEC_FILE%
 
-echo.
-echo Launching Multi-Agent Orchestrator...
-echo ==================================================
-echo.
 cd /d "%PROJECT_DIR%"
 node scripts\orchestrator.js "%SPEC_FILE%"
