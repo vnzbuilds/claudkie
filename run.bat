@@ -45,15 +45,3 @@ echo ==================================================
 echo.
 cd /d "%PROJECT_DIR%"
 node scripts\orchestrator.js "%SPEC_FILE%"
-
-REM Derive build name from spec file
-for %%F in ("%SPEC_FILE%") do set SPEC_NAME=%%~nF
-set BUILD_DIR=%PROJECT_DIR%builds\%SPEC_NAME%
-
-echo.
-echo ==================================================
-echo   BUILD COMPLETE
-echo   Game folder: builds\%SPEC_NAME%\
-echo   To play: cd builds\%SPEC_NAME% ^&^& npx vite --host
-echo ==================================================
-pause

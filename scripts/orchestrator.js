@@ -106,7 +106,104 @@ function updateStatus(phase, step, totalSteps, task, errors = 0, fixes = 0) {
 }
 
 // ============================================================
+// Display a stream-json event in a human-readable format
+// ============================================================
+function displayStreamEvent(agentName, event) {
+    const prefix = `${C.dim}[${agentName}]${C.reset}`;
+    
+    switch (event.type) {
+        case 'system':
+            // Init event - show model info
+            if (event.subtype === 'init') {
+                console.log(`${prefix} ${C.cyan}Model: ${event.model} | Tools: ${event.tools?.length || 0}${C.reset}`);
+            }
+            break;
+            
+        case 'assistant': {
+            // Model output - thinking text or tool calls
+            const content = event.message?.content;
+            if (!content) break;
+            
+            for (const block of content) {
+                if (block.type === 'thinking') {
+                    // Show thinking in dim/italic
+                    const thinking = block.thinking || block.text || '';
+                    if (thinking.trim()) {
+                        console.log(`${prefix} ${C.dim}💭 ${thinking.substring(0, 500)}${thinking.length > 500 ? '...' : ''}${C.reset}`);
+                    }
+                } else if (block.type === 'text') {
+                    // Show text output
+                    const text = block.text || '';
+                    if (text.trim()) {
+                        console.log(`${prefix} ${C.green}${text}${C.reset}`);
+                    }
+                } else if (block.type === 'tool_use') {
+                    // Show tool calls - this is the "action" the agent is taking
+                    const toolName = block.name || 'unknown';
+                    const input = block.input || {};
+                    
+                    if (toolName === 'Write') {
+                        console.log(`${prefix} ${C.yellow}📝 Writing: ${input.file_path || 'file'}${C.reset}`);
+                    } else if (toolName === 'Edit') {
+                        console.log(`${prefix} ${C.yellow}✏️  Editing: ${input.file_path || 'file'}${C.reset}`);
+                    } else if (toolName === 'Read') {
+                        console.log(`${prefix} ${C.blue}📖 Reading: ${input.file_path || 'file'}${C.reset}`);
+                    } else if (toolName === 'Bash') {
+                        const cmd = input.command || '';
+                        console.log(`${prefix} ${C.magenta}$ ${cmd.substring(0, 200)}${cmd.length > 200 ? '...' : ''}${C.reset}`);
+                    } else if (toolName === 'Glob' || toolName === 'Grep') {
+                        console.log(`${prefix} ${C.blue}🔍 ${toolName}: ${input.pattern || input.regex || JSON.stringify(input).substring(0, 100)}${C.reset}`);
+                    } else {
+                        console.log(`${prefix} ${C.yellow}🔧 ${toolName}${C.reset}`);
+                    }
+                }
+            }
+            break;
+        }
+            
+        case 'user': {
+            // Tool results - show briefly
+            const content = event.message?.content;
+            if (!content) break;
+            
+            for (const block of content) {
+                if (block.type === 'tool_result') {
+                    const resultText = typeof block.content === 'string' ? block.content : '';
+                    if (block.is_error) {
+                        console.log(`${prefix} ${C.red}❌ Error: ${resultText.substring(0, 300)}${C.reset}`);
+                    } else if (resultText.length > 0) {
+                        // Show truncated tool output
+                        const lines = resultText.split('\n');
+                        if (lines.length <= 5) {
+                            console.log(`${prefix} ${C.dim}   → ${resultText}${C.reset}`);
+                        } else {
+                            console.log(`${prefix} ${C.dim}   → ${lines.slice(0, 3).join('\n     ')}${C.reset}`);
+                            console.log(`${prefix} ${C.dim}   ... (${lines.length} lines)${C.reset}`);
+                        }
+                    }
+                }
+            }
+            break;
+        }
+            
+        case 'result':
+            // Final result
+            if (event.subtype === 'success') {
+                const cost = event.total_cost_usd ? `$${event.total_cost_usd.toFixed(4)}` : '';
+                const duration = event.duration_ms ? `${(event.duration_ms / 1000).toFixed(1)}s` : '';
+                const turns = event.num_turns || 0;
+                console.log(`${prefix} ${C.green}✅ Done (${turns} turns, ${duration}, ${cost})${C.reset}`);
+            } else {
+                console.log(`${prefix} ${C.red}❌ Failed: ${event.error || 'unknown error'}${C.reset}`);
+            }
+            break;
+    }
+}
+
+// ============================================================
 // Run a Claude agent with FULL live output streaming
+// Uses --output-format stream-json --verbose to show thinking,
+// tool calls, and results in real-time.
 // ============================================================
 function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
     return new Promise((resolvePromise) => {
@@ -118,11 +215,11 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
         writeFileSync(promptFile, prompt, 'utf-8');
         
         const outputFile = resolve(LOG_DIR, `${agentName.toLowerCase()}-output.txt`);
-        let output = '';
+        let finalResult = '';
+        let lineBuffer = '';
 
-        // Spawn PowerShell that reads prompt from file and pipes to claude
-        // stdio: inherit for stdout/stderr so ALL output streams live to terminal
-        const psCmd = `$p = Get-Content '${promptFile.replace(/'/g, "''")}' -Raw; claude -p $p --dangerously-skip-permissions`;
+        // Use stream-json to get real-time events (thinking, tool calls, results)
+        const psCmd = `$p = Get-Content '${promptFile.replace(/'/g, "''")}' -Raw; claude -p $p --output-format stream-json --verbose --dangerously-skip-permissions`;
         
         const child = spawn('powershell.exe', ['-Command', psCmd], {
             cwd,
@@ -130,14 +227,30 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
             env: { ...process.env },
         });
 
-        // Stream stdout live to terminal AND capture it
+        // Parse stream-json lines and display nicely
         child.stdout.on('data', (data) => {
-            const text = data.toString();
-            output += text;
-            process.stdout.write(text);
+            lineBuffer += data.toString();
+            const lines = lineBuffer.split('\n');
+            lineBuffer = lines.pop(); // keep incomplete line in buffer
+            
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                try {
+                    const event = JSON.parse(line);
+                    displayStreamEvent(agentName, event);
+                    
+                    // Capture final result text
+                    if (event.type === 'result') {
+                        finalResult = event.result || '';
+                    }
+                } catch (e) {
+                    // Non-JSON line, just print it
+                    process.stdout.write(line + '\n');
+                }
+            }
         });
 
-        // Stream stderr live to terminal
+        // Stream stderr 
         child.stderr.on('data', (data) => {
             const text = data.toString();
             process.stderr.write(`${C.dim}${text}${C.reset}`);
@@ -151,17 +264,28 @@ function runAgent(agentName, prompt, cwd, timeoutMs = 10 * 60 * 1000) {
 
         child.on('close', (code) => {
             clearTimeout(timer);
+            // Process any remaining buffer
+            if (lineBuffer.trim()) {
+                try {
+                    const event = JSON.parse(lineBuffer);
+                    displayStreamEvent(agentName, event);
+                    if (event.type === 'result') {
+                        finalResult = event.result || '';
+                    }
+                } catch (e) { /* ignore */ }
+            }
+            
             logDivider();
             
             // Save output to log file
-            try { writeFileSync(outputFile, output); } catch (e) { /* ignore */ }
+            try { writeFileSync(outputFile, finalResult); } catch (e) { /* ignore */ }
 
             if (code === 0) {
-                log(C.green, agentName, `Completed (exit 0, ${output.length} chars)`);
-                resolvePromise({ success: true, output });
+                log(C.green, agentName, `Completed (exit 0, ${finalResult.length} chars)`);
+                resolvePromise({ success: true, output: finalResult });
             } else {
                 log(C.red, agentName, `Exited with code ${code}`);
-                resolvePromise({ success: false, output, error: `Exit code ${code}` });
+                resolvePromise({ success: false, output: finalResult, error: `Exit code ${code}` });
             }
         });
 
@@ -346,11 +470,29 @@ async function main() {
     
     log(C.green, 'ORCHESTRATOR', `Game built! Errors: ${totalErrors}, Fixes: ${totalFixes}`);
     log(C.green, 'ORCHESTRATOR', `Build: builds/${BUILD_NAME}/`);
-    log(C.green, 'ORCHESTRATOR', `To play: cd builds/${BUILD_NAME} && npx vite --host`);
 
     // List created files
     const gameFiles = listGameFiles();
     log(C.cyan, 'ORCHESTRATOR', `Game files: ${gameFiles.join(', ')}`);
+
+    // Auto-launch Vite dev server and open browser
+    logHeader('LAUNCHING GAME');
+    log(C.green, 'ORCHESTRATOR', 'Starting Vite dev server...');
+    
+    const vite = spawn('npx', ['vite', '--host', '--open'], {
+        cwd: GAME_DIR,
+        stdio: 'inherit',
+        shell: true,
+    });
+
+    vite.on('error', (err) => {
+        log(C.red, 'ORCHESTRATOR', `Failed to start Vite: ${err.message}`);
+    });
+
+    // Keep the process alive while vite is running
+    vite.on('close', (code) => {
+        log(C.yellow, 'ORCHESTRATOR', `Vite exited with code ${code}`);
+    });
 }
 
 function listGameFiles() {
