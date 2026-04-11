@@ -4,12 +4,15 @@ You are the final integration agent. Two parallel agents have already created:
 - `src/game.js` — exports `createGame(scene)` → { update(dt), getState(), reset(), handleKeyDown, handleKeyUp, handleMouseMove, handleClick }
 - `src/visuals.js` — exports `createVisuals(scene, renderer, camera)` → { update(dt, gameState), onScore(pts), onGameOver(score), onRestart(), resize(w,h), render() }
 
+**Note**: If the build plan specified a non-Three.js tech stack, the agents may have used different frameworks. Read their actual code to understand what they built.
+
 ## YOUR JOB:
 1. Read `src/game.js` and `src/visuals.js` to understand what was actually exported
-2. Rewrite `src/main.js` to wire everything together
-3. Update `index.html` if needed (style, canvas setup)
-4. Run `npx vite build` and fix ALL errors until it compiles clean
-5. Add any missing polish or fix any integration gaps
+2. Rewrite `src/main.js` to wire everything together (adapt to whatever framework was used)
+3. Update `index.html` if needed (style, canvas setup, framework script tags)
+4. Install any missing npm packages
+5. Run `npx vite build` and fix ALL errors until it compiles clean
+6. Add any missing polish or fix any integration gaps
 
 ## MAIN.JS STRUCTURE:
 ```javascript

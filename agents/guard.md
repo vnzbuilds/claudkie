@@ -12,9 +12,13 @@ Create a SHORT plan that splits work between TWO parallel agents:
 - **Visual Agent** → `src/visuals.js` (effects, particles, audio, HUD, UI, post-processing)
 - An integrator will wire them together in `src/main.js` afterward
 
+Detect tech stack preference from the spec. Default is Three.js if not specified.
+
 Output format:
 ```
 SECURITY: SAFE | CAUTION (brief note)
+
+TECH: Three.js (default) | OR whatever the spec requests (e.g. Phaser, p5.js, Canvas2D, React, etc.)
 
 GAMEPLAY (src/game.js):
 - entity types and behaviors
