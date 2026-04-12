@@ -1,168 +1,47 @@
-# 🌾 Neon Harvest
+ok ok ok so hear me out 🔥🔥🔥 ive had this idea in my head for like WEEKS and i need to get it out before i explode. three lane runner game where your sprinting forward and you have a GUN and your shooting everything in your path. think like subway surfers but you've got a weapon and theres things you should absolutely NOT shoot lmaooo. its fast its flashy its over in like three minutes tops and i KNOW that doesnt sound like a lot but trust me three minutes of pure adrenaline is better than 30 minutes of boring right?? RIGHT??? 🎮🎮
 
-## A Pixel Farming Simulation Game
+do NOT make this look like subway surfers tho i cannot stress this enough i want this to feel like its OWN THING. make it visually striking, neon particles screen shake whatever works surprsie me. but it has to run in a browser no installs no signups no loading screens you open the link and your immediately playing thats it thats the whole requirement. like imagine your friend sends you a link and you click it and BOOM your already in the game thats the vibe im going for 💥💥💥
 
-Build a browser-based pixel farming game inspired by Stardew Valley. The game must be simple, visually appealing, and immediately playable.
+(ok sorry i get excited and go on tangents lol i literally wrote this during math class instead of paying attention to quadratics 😭😭 mrs. chen if your reading this no you didnt. ANYWAY)
 
----
+so the way it works is your running forward right, camera behind you or above you or wherever honestly your call on that i trust you. three lanes left to right you start in the middle and you can switch one lane at a time, no teleporting from left lane to right lane in one move thats cheating lol 😤. arrow keys to move left and right between lanes, also WASD because some people prefer that and i dont want anyone to feel left out, A goes left D goes right and both control schemes have to work at the same time no rebinding no settings menu it just works. and like i know settings menus are a whole thing but honestly for a three minute game?? just pick good defaults and ship it lol
 
-## 🎯 OBJECTIVE
+for shooting you press space to fire one bullet per press no holding down for automatic fire theres a short cooldown between shots so you cant just mash the button like crazy (i mean you CAN but it wont help haha). bullets travel forward into the screen but they dont go forever they have a set range and once they get near the end of that range they should visibly fade out or shrink or somthing so the player can tell ok my shots dont reach that far. make it OBVIOUS like dont make me guess whether my bullet is gonna hit 🎯🎯
 
-Create a top-down 3D farming game where the player manages a small farm by planting, watering, and harvesting crops to earn points.
+NOW for the good stuff whats actually in your way 😈😈😈 theres four types of things and each one changes how you play:
 
----
+wooden walls you can shoot these!! they take a few hits to break and every time you hit one it should visually change like cracks chunks falling off whatever, and heres the thing each wall should splinter differently when hit no two walls break the same way because that would look super repetitive and cheap and i HATE when games do that where every explosion looks the same yknow?? like put some love into it 💔. you need to be able to tell at a glance how damaged a wall is and if you dont break it in time you gotta dodge.
 
-## 🧩 CORE FEATURES
+stone walls you CANNOT break these dont even try just dodge them 🧱🧱🧱. they should look obviously diffrent from wooden walls like immediately obviously different not oh i need to squint to tell. if i die because i thought a stone wall was a wooden wall and tried to shoot it thats YOUR fault not mine lol
 
-### 1. Player System
-- A controllable player character
-- Movement in 4 directions (up, down, left, right)
-- Smooth grid-based movement
+bombs. BOMBS. ok these are my favorite part and i need you to get this right 💣💣💣. bombs are the dangerous ones, they sit in the lane and one wrong move near a bomb and its over basically. if you shoot one it starts a 2 second countdown and then EXPLODES and im talking HUGE explosion covering two lanes so if a bombs in the middle lane and you shoot it the explosion hits middle and one adjacent lane. if your anywhere in that blast radius when it goes off your dead unless you have a shield. the 2 second delay is the WHOLE POINT ok like you accidentally shoot a bomb you hear the countdown starting and you have two seconds to get OUT of there. it should be TENSE. visual countdown, flashing, screen shake when it goes off, THE WORKS. i want the player to go "oh no oh no oh no" for two seconds straight thats the energy we're going for 😱😱😱
 
-### 2. Tile System (CRITICAL)
-- Grid-based farm (minimum 10x10 tiles)
-- Each tile has a state:
-  - EMPTY
-  - TILLED
-  - PLANTED
-  - GROWING_STAGE_1
-  - GROWING_STAGE_2
-  - READY_TO_HARVEST
+(i just realized i keep writing paragraphs about bombs sorry not sorry they're the best part of the game lmao. also this whole concept is basically dumb ways to die but you can fight back?? like that game was SO GOOD i used to play it on the bus home from school every single day and the whole point was the deaths were funny and your own fault and thats EXACTLY the vibe here except your also shooting things 💀💀)
 
-### 3. Farming Mechanics
-- Player can:
-  - Till soil (convert EMPTY → TILLED)
-  - Plant seeds (TILLED → PLANTED)
-  - Water crops (accelerates or enables growth)
-  - Harvest crops (READY → EMPTY + reward)
+and then coins obviously ✨✨ shiny things you pick up by running through them they appear in patterns sometimes a line down one lane sometimes a trail across lanes that makes you weave around, coins give you points. also and this is important to me for some reason coins should each have their own subtle wobble slightly out of sync with each other like real coins spinning on a table 🪙🪙 you know that satisfying thing where you spin a coin and it wobbles?? like that but each one is doing its own thing. and bombs should pulse with their own heartbeat getting faster as their countdown gets closer and honestly everything on screen should feel like that, the whole screen should feel ALIVE like every object has its own personality its own little life its own thing going on, i dont want it to feel like a bunch of sprites on a grid i want it to feel like a WORLD 🌍🌍
 
-### 4. Crop Growth System
-- Crops grow over time (time-based, not frame-based)
-- Minimum of 3 growth stages
-- Visual change per stage
+ok POWERUPS TIME 🎁🎁🎁 three powerups that randomly spawn in the lanes just like coins run through them to pick up:
 
-### 5. Scoring System
-- Player earns points or coins per harvest
-- Optional combo system:
-  - Consecutive harvests increase multiplier
+shield!! absorbs one hit if you crash into a wall or get caught in an explosion with a shield active you survive but the shield breaks. show it like a bubble around the player a glow something and when it breaks make it DRAMATIC like i want to FEEL the shield shatter 💎💎
 
----
+magnet!! pulls coins toward you automatically you dont have to be in the exact lane to collect them which is SO satisfying trust me. lasts for a while use your judgement on duration show it with coins curving toward the player magnetic field lines whatever just make it look cool 🧲🧲
 
-## 🎮 CONTROLS
+rapid fire!! YOUR GUN GOES NUTS 🔫🔫🔫 no cooldown for 3 seconds mash space as fast as you want and make the player feel POWERFUL bigger bullets faster fire rate maybe the screen tints red it should feel like a sugar rush that ends too quickly. like you know that feeling in games where you get the overpowered weapon for like 5 seconds and then its gone and your sad?? THATS what i want 😤😤
 
-- WASD or Arrow Keys → Move
-- SPACE → Interact (context-sensitive)
-- ENTER → Start / Restart game
+every powerup needs to be visually distinct from coins and from each other i should NEVER accidentally pick up a magnet thinking it was a shield thats a UI crime. also also also powerups should feel like jackpot moments ok like if two powerups are close together the player should be rewarded for grabbing both double the power double the fun 🎰🎰🎰 like that feeling when you get two good items in a row in any game and your like LETS GOOO thats the energy. the player should feel like theyre getting away with something
 
----
+(sorry i keep going on tangents about how things should FEEL but honestly thats more important to me than any technical stuff. my friend jaya says i should just learn to code it myself but like i have a bio test on thursday and also i simply do not want to 💀 if the vibes are right the game is right and if the vibes are wrong nothing else matters and i will die on this hill)
 
-## 🎨 VISUAL STYLE
+scoring is pretty simple points come from collecting coins destroying wooden walls and distance traveled. you win when your score hits 5,000 then show a victory screen YOU WIN or something cooler idk surprise me 🏆🏆 show the final score maybe some stats a button to play again. if you die before hitting 5,000 game over screen show the score show a button to try again and restart should NOT reload the page just reset and go instant. like i mean INSTANT. die tap retry playing. no fade to black no loading spinner no NOTHING just boom your back in 🔄🔄
 
-- Pixel-art style (top-down perspective)
-- Grid clearly visible
-- Neon-accent palette:
-  - Greens, pinks, purples
-- Simple but clear sprites:
-  - Player
-  - Crops (multiple stages)
-  - Tiles (different states)
+difficulty ramps up over time and this is where it gets SPICY 🌶️🌶️🌶️. speed increases 20% every 20 seconds the whole world gets faster more things coming at you in less time. more stuff on screen too early game one obstacle at a time easy to read late game multiple obstacles across lanes at the same time by the end you should be SWEATING. the first 30 seconds should feel like a warmup the players learning the controls getting comfortable maybe collecting some easy coins, by 90 seconds they should be in flow totally locked in that beautiful gaming zone where your brain turns off and your reflexes take over, and the last 30 seconds before they win should feel IMPOSSIBLE like the game is actively trying to kill them and theyre barely surviving by the skin of their teeth 😵😵😵 the combination of faster speed plus denser obstacles is the difficulty curve dont add new mechanics mid run just turn up the heat
 
----
+every interactive thing should have visually distinct states and i mean DISTINCT not slightly different shade of blue 🎨🎨. wooden wall at full health vs half health vs almost broken should be three completely different looks. bomb idle vs bomb counting down vs bomb exploding should be unmistakeable even if your not paying attention. player normal vs player shielded vs player with rapid fire i should be able to tell from a screenshot which state theyre in. the visual style should feel clean and easy to read at a glance even when thigns are going crazy, no clutter no visual noise that doesnt mean anything. the game should feel FAST the speed ramp should feel scary the bombs should feel dangerous the rapid fire should feel overpowered. and this is the big one ok every death should feel FAIR ⚖️⚖️⚖️ if the player dies they should be able to point to the mistake THEY made, no random deaths no unavoidable traps the player should always have a way out. like in dark souls right every death is hard but fair and you know what you did wrong?? THAT energy but in a three lane runner. if the emotional arc is flat same feeling at second 10 as second 90 something went wrong BIG TIME
 
-## ✨ EFFECTS (HIGH IMPACT)
+(ok im almost done i promise lol i know this is getting long but i have OPINIONS and i need to share them all 😂😂 this is literally longer than my english essay thats due tomorrow and i havent started that yet either lmaooo priorities 📚📚)
 
-- Particle burst when harvesting
-- Subtle animation when crops grow
-- Optional:
-  - Screen shake on harvest
-  - Glow effects
+what i DONT care about: whether its 2D or 3D your call just make it look good 🤷🤷. what engine or framework you use i dont care about the tech i care about the game. the exact colour scheme art style theme go wild space underwater cyberpunk abstract geometry whatever just PLEASE dont make it look like subway surfers i will cry. wether theres sound nice to have not required. whether theres a title screen not needed just start playing.
 
----
+what i DO care about and this is the list that matters: it runs in the browser no downloads no signups no loading screens ✅. both arrow keys and WASD work ✅. the game is playable and winnable ✅. i can tell what everything is at a glance ✅. the difficulty actually ramps up and i can FEEL it ✅. shooting a bomb feels like a mistake with consequences ✅. the restart loop is instant die see score tap retry playing again in under a second ✅. it runs on a single page one URL thats my game ✅✅✅.
 
-## 🖥️ UI REQUIREMENTS
-
-Display:
-- Score / Coins
-- Current tool or action (optional)
-- Game state:
-  - Title Screen
-  - Playing
-  - Game Over / Restart
-
----
-
-## 🕹️ GAME FLOW
-
-1. Title Screen appears
-2. Player presses ENTER to start
-3. Gameplay begins
-4. Player farms continuously
-5. Optional:
-   - Game over condition OR endless mode
-6. ENTER restarts the game
-
----
-
-## ⚙️ TECHNICAL REQUIREMENTS
-
-- Must run in browser instantly
-- Single HTML file output
-- Use:
-  - HTML + CSS + JavaScript
-  - Canvas API (preferred)
-- No external build tools required at runtime
-- No login, no loading screens
-
----
-
-## 🚀 PERFORMANCE
-
-- Target 60 FPS
-- Lightweight rendering
-- Efficient update loop (requestAnimationFrame)
-
----
-
-## 🧠 IMPLEMENTATION PRIORITY
-
-Agents should prioritize in this order:
-
-1. Basic grid rendering
-2. Player movement
-3. Tile state system
-4. Interaction mechanics
-5. Crop growth logic
-6. UI display
-7. Visual polish (particles, animations)
-
----
-
-## 🎭 DEMO REQUIREMENTS
-
-The system must clearly show progress:
-- Rendering grid
-- Adding player
-- Implementing farming actions
-- Adding crop growth
-- Final playable game
-
----
-
-## ✅ SUCCESS CRITERIA
-
-The game is considered complete if:
-- Player can move
-- Player can farm (till, plant, water, harvest)
-- Crops visibly grow over time
-- Score increases
-- Game runs smoothly in browser
-
----
-
-## 🧪 BONUS FEATURES (OPTIONAL)
-
-- Inventory system (seeds count)
-- Multiple crop types
-- Day/night cycle
-- Expanding farm grid
-- Sound effects
+ok thats it thats the whole thing PLEASE make this good i believe in you 🙏🙏🙏🚀🚀🚀
